@@ -158,6 +158,30 @@ function isLikelyCommand(text) {
 function executeFridayCommand(command) {
     console.log('Executing Friday command:', command);
 
+    // Special chat activation command
+    if (command.includes('answer me') || command.includes('talk to me') || command.includes('help me')) {
+        if (window.fridayChatWidget) {
+            showFridayMessage('💬 Opening AI assistant...', 'action');
+            window.fridayChatWidget.show();
+        } else {
+            showFridayMessage('💬 AI assistant not available on this page', 'warning');
+        }
+        commandBuffer = [];
+        return;
+    }
+
+    // Check for "Friday, answer me" specifically
+    if (command.includes('friday') && command.includes('answer me')) {
+        if (window.fridayChatWidget) {
+            showFridayMessage('💬 Opening AI assistant...', 'action');
+            window.fridayChatWidget.show();
+        } else {
+            showFridayMessage('💬 AI assistant not available on this page', 'warning');
+        }
+        commandBuffer = [];
+        return;
+    }
+
     // Navigation commands
     if (command.includes('go home') || command.includes('home page') || command.includes('main page')) {
         showFridayMessage('🏠 Going home...', 'action');
@@ -227,8 +251,8 @@ function executeFridayCommand(command) {
     }
 
     else {
-        // Unknown command
-        showFridayMessage(`❓ I didn't understand: "${command}". Try saying "help" or use navigation commands.`, 'error');
+        // Unknown command - offer to use AI assistant
+        showFridayMessage(`❓ I didn't understand: "${command}". Say "Friday, answer me" to chat with AI assistant.`, 'error');
     }
 
     // Clear command buffer after processing

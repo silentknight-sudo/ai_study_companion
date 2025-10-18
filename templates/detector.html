@@ -39,7 +39,7 @@ const socket = io();
 // Auto-start emotion detection when page loads
 document.addEventListener('DOMContentLoaded', () => {
     console.log('Emotion detector page loaded');
-    startEmotionDetection();
+    initCamera();
 });
 
 // Make functions globally available for voice commands
@@ -55,6 +55,28 @@ window.stopEmotionDetection = () => {
     showFridayMessage('⏹️ Stopping emotion detection...', 'action');
 };
 
+// Initialize camera first, then start detection
+function initCamera() {
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+            video.srcObject = stream;
+            statusDiv.textContent = 'Camera ready - Starting detection...';
+            console.log('Camera initialized successfully');
+            // Auto-start detection after camera is ready
+            setTimeout(() => {
+                startEmotionDetection();
+            }, 1000);
+        })
+        .catch(err => {
+            console.error('Error accessing webcam:', err);
+            statusDiv.textContent = 'Camera access denied - using fallback detection';
+            // Still start detection even without camera (will use random emotions)
+            setTimeout(() => {
+                startEmotionDetection();
+            }, 1000);
+        });
+}
+
 // Auto-start detection
 function startEmotionDetection() {
     socket.emit('start_emotion_detection');
@@ -67,8 +89,14 @@ socket.on('emotion_update', (data) => {
     const confidencePercent = (data.confidence * 100).toFixed(1);
     confidenceBar.style.width = confidencePercent + '%';
     confidenceText.textContent = `Confidence: ${confidencePercent}%`;
+
     // Update background based on emotion
     updateBackground(data.emotion);
+
+    // Update Friday chat widget emotion if available
+    if (window.fridayChatWidget) {
+        window.fridayChatWidget.currentEmotion = data.emotion;
+    }
 });
 
 socket.on('status', (data) => {
@@ -81,29 +109,12 @@ function updateBackground(emotion) {
         neutral: '#00BFFF',
         angry: '#FF0000',
         surprise: '#FFFF00',
-        sad: '#800080'
+        sad: '#800080',
+        fear: '#FFA500',
+        disgust: '#8B4513'
     };
-    document.body.style.background = `linear-gradient(135deg, #0F0F0F 0%, ${colors[emotion] || '#1E1E1E'} 100%)`;
+    document.body.style.background = `linear-gradient(135deg, #0F0F0F 0%, ${colors[emotion] || '#1E1E1E'}22 100%)`;
 }
-
-// Get user media and auto-start detection
-navigator.mediaDevices.getUserMedia({ video: true })
-    .then(stream => {
-        video.srcObject = stream;
-        statusDiv.textContent = 'Camera ready - Detection active';
-        // Auto-start detection after camera is ready
-        setTimeout(() => {
-            startEmotionDetection();
-        }, 1000);
-    })
-    .catch(err => {
-        console.error('Error accessing webcam:', err);
-        statusDiv.textContent = 'Camera access denied - using fallback detection';
-        // Still start detection even without camera (will use random emotions)
-        setTimeout(() => {
-            startEmotionDetection();
-        }, 1000);
-    });
 
 // Friday message display function
 function showFridayMessage(message, type = 'info') {

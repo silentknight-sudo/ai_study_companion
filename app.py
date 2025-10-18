@@ -1,3 +1,4 @@
+
 from flask import Flask, render_template, request, jsonify, send_file
 from flask_socketio import SocketIO, emit
 import cv2
@@ -5,7 +6,7 @@ import base64
 import numpy as np
 from models.emotion_detector import detect_emotion, get_recent_emotions
 from models.groq_helper import get_groq_response
-from models.db_handler import log_emotion, log_chat, get_emotion_data, export_emotions_csv, get_sessions_today, get_questions_asked, get_emotions_detected_today, get_quizzes_completed
+from models.db_handler import log_emotion, log_chat, log_quiz_completion, get_emotion_data, export_emotions_csv, get_sessions_today, get_questions_asked, get_emotions_detected_today, get_quizzes_completed
 import threading
 import time
 
@@ -62,14 +63,16 @@ def stop_emotion_detection():
 
 def emotion_detection_loop():
     cap = cv2.VideoCapture(0)
+    frame_count = 0
     while running:
         ret, frame = cap.read()
         if ret:
             # Use actual frame for emotion detection
             emotion, confidence = detect_emotion(frame)
-            # Encode frame to base64 for streaming
+            # Encode frame to base64 for streaming to frontend
             _, buffer = cv2.imencode('.jpg', frame)
             frame_base64 = base64.b64encode(buffer).decode('utf-8')
+            frame_count += 1
         else:
             # Fallback to random emotion detection when webcam fails
             emotion, confidence = detect_emotion(None)
@@ -115,18 +118,26 @@ def export_emotions_api():
 @app.route('/api/generate_quiz')
 def generate_quiz_api():
     topic = request.args.get('topic', 'general science')
+    num_questions = int(request.args.get('num_questions', 5))
     from models.quiz_engine import generate_quiz
-    quiz = generate_quiz(topic)
-    return jsonify({'quiz': quiz})
+    quiz_data = generate_quiz(topic, num_questions)
+    return jsonify({'quiz': quiz_data})
+
+@app.route('/api/random_quiz')
+def random_quiz_api():
+    from models.quiz_engine import get_random_quiz_topic, generate_quiz
+    topic = get_random_quiz_topic()
+    quiz_data = generate_quiz(topic, 5)
+    return jsonify({'quiz': quiz_data, 'topic': topic})
 
 @app.route('/api/check_answer', methods=['POST'])
 def check_answer_api():
     data = request.json
-    question = data.get('question')
+    question_data = data.get('question_data')
     answer = data.get('answer')
     from models.quiz_engine import check_answer
-    result = check_answer(question, answer)
-    return jsonify({'result': result})
+    result = check_answer(question_data, answer)
+    return jsonify(result)
 
 @app.route('/api/chat', methods=['POST'])
 def chat_api():
@@ -138,6 +149,13 @@ def chat_api():
     if not user_message:
         return jsonify({'error': 'No message provided'}), 400
 
+    # Check for exit command
+    if user_message.lower().strip() in ['exit chat', 'exit', 'quit', 'stop chat']:
+        return jsonify({
+            'response': 'Goodbye! Returning to home page.',
+            'action': 'exit_chat'
+        })
+
     # Get AI response using Groq
     ai_response = get_groq_response(user_message, emotion)
 
@@ -148,6 +166,20 @@ def chat_api():
         'response': ai_response,
         'emotion': emotion
     })
+
+@app.route('/api/log_quiz_completion', methods=['POST'])
+def log_quiz_completion_api():
+    """API endpoint to log quiz completion"""
+    data = request.json
+    topic = data.get('topic', 'unknown')
+    score = data.get('score', 0)
+    total_questions = data.get('total_questions', 0)
+
+    if not isinstance(score, int) or not isinstance(total_questions, int):
+        return jsonify({'error': 'Invalid score or total_questions'}), 400
+
+    log_quiz_completion(topic, score, total_questions)
+    return jsonify({'message': 'Quiz completion logged successfully'})
 
 if __name__ == '__main__':
     socketio.run(app, debug=True)

@@ -1,460 +1,371 @@
 {% extends "base.html" %}
 
-{% block title %}AI Study Helper{% endblock %}
+{% block title %}Friday - AI Chat{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto">
-    <h2 class="text-3xl font-bold text-center mb-8 text-green-400">AI Study Helper</h2>
-
-    <!-- Connection Status -->
-    <div id="connectionStatus" class="text-center mb-4">
-        <span id="statusText" class="text-sm text-gray-400">Initializing...</span>
-    </div>
-
-    <!-- Voice Status -->
-    <div id="voiceStatus" class="text-center mb-4">
-        <span id="voiceText" class="text-sm text-blue-400">🎙️ Ready</span>
-    </div>
-
-    <!-- Debug Info -->
-    <div id="debugInfo" class="text-center mb-4 text-xs text-gray-500">
-        <span id="debugText">Debug: Page loaded</span>
-    </div>
-
-    <div id="chatContainer" class="bg-gray-800 p-6 rounded-lg h-96 overflow-y-auto mb-4 border border-gray-700">
-        <!-- Chat messages will appear here -->
-        <div class="text-center text-gray-500 mt-20">
-            <div class="text-4xl mb-2">🎙️</div>
-            <p>Speak to start a conversation with your AI study companion!</p>
+<div class="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+    <div class="max-w-4xl w-full">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-r from-green-400 to-blue-500 rounded-full mb-4 shadow-2xl">
+                <span class="text-3xl">🤖</span>
+            </div>
+            <h1 class="text-4xl font-bold text-white mb-2">Friday AI Chat</h1>
+            <p class="text-slate-300 text-lg">Your intelligent study companion</p>
+            <p class="text-slate-400 text-sm">Ask me anything about science, math, or get help with your studies!</p>
         </div>
-    </div>
 
-    <!-- Manual Test Button -->
-    <div class="text-center mb-4">
-        <button id="testButton" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded text-white text-sm">
-            Test Connection
-        </button>
+        <!-- Chat Widget Placeholder -->
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-8 border border-white/20 shadow-2xl">
+            <div class="text-center">
+                <div class="text-6xl mb-4">💬</div>
+                <h3 class="text-2xl font-semibold text-white mb-4">Chat Widget Active</h3>
+                <p class="text-slate-300 mb-6">The Friday AI chat widget is now active on this page. Click the chat button in the bottom-right corner to start chatting!</p>
+
+                <div class="bg-blue-500/20 border border-blue-400/30 rounded-xl p-4 mb-6">
+                    <h4 class="text-blue-300 font-semibold mb-2">How to use:</h4>
+                    <ul class="text-left text-slate-300 space-y-1">
+                        <li>• Click the 💬 button to open the chat widget</li>
+                        <li>• Type your questions or use voice input</li>
+                        <li>• Say "Friday, answer me" to activate voice chat</li>
+                        <li>• Get instant AI-powered responses</li>
+                    </ul>
+                </div>
+
+                <button onclick="window.fridayChatWidget.show()" class="bg-gradient-to-r from-green-400 to-blue-500 hover:from-green-500 hover:to-blue-600 text-white px-8 py-4 rounded-full font-semibold text-lg transition-all duration-300 transform hover:scale-105 shadow-lg">
+                    🗣️ Start Chatting with Friday
+                </button>
+            </div>
+        </div>
+
+        <!-- Features Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+            <div class="bg-white/5 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+                <div class="text-3xl mb-3">🧠</div>
+                <h3 class="text-xl font-semibold text-white mb-2">Smart Learning</h3>
+                <p class="text-slate-300 text-sm">Get personalized explanations and help with complex topics</p>
+            </div>
+            <div class="bg-white/5 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+                <div class="text-3xl mb-3">🎙️</div>
+                <h3 class="text-xl font-semibold text-white mb-2">Voice Chat</h3>
+                <p class="text-slate-300 text-sm">Speak naturally and get voice responses from Friday</p>
+            </div>
+            <div class="bg-white/5 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+                <div class="text-3xl mb-3">📚</div>
+                <h3 class="text-xl font-semibold text-white mb-2">Study Support</h3>
+                <p class="text-slate-300 text-sm">Homework help, quiz generation, and learning resources</p>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.socket.io/5.0.0/socket.io.min.js"></script>
 <script>
-let socket;
-let isConnected = false;
-let isTyping = false;
+// Friday Voice Chat System - Automatic Mode
+let isFridayActive = false;
 let recognition = null;
 let isListening = false;
-let isSpeaking = false;
+let currentEmotion = 'neutral';
+let chatHistory = [];
+let isAutoMode = true; // Always in auto mode now
 
-const chatContainer = document.getElementById('chatContainer');
+const statusIcon = document.getElementById('statusIcon');
 const statusText = document.getElementById('statusText');
-const voiceText = document.getElementById('voiceText');
-const debugText = document.getElementById('debugText');
-const testButton = document.getElementById('testButton');
+const statusSubtext = document.getElementById('statusSubtext');
+const voiceWave = document.getElementById('voiceWave');
+const chatHistoryDiv = document.getElementById('chatHistory');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
 
-// Initialize Socket.IO connection
-function initSocket() {
-    console.log('🚀 Initializing Socket.IO connection...');
-    updateDebug('Creating Socket.IO instance...');
+// Initialize Friday in automatic mode
+function initFriday() {
+    updateStatus('🎧', 'Friday Ready', 'Automatic mode - Always listening');
+    startAutomaticListening();
+}
 
-    try {
-        socket = io('http://127.0.0.1:5000', {
-            transports: ['polling', 'websocket'],
-            timeout: 20000,
-            forceNew: true,
-            reconnection: true,
-            reconnectionAttempts: 10,
-            reconnectionDelay: 1000,
-            upgrade: true
-        });
+// Start automatic listening when page loads
+function startAutomaticListening() {
+    // Check for speech recognition support
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        updateStatus('❌', 'Voice Not Supported', 'Your browser doesn\'t support voice recognition');
+        return;
+    }
 
-        console.log('📡 Socket.IO instance created');
-        updateDebug('Socket.IO instance created');
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
 
-        socket.on('connect', () => {
-            console.log('✅ Connected to server successfully!');
-            isConnected = true;
-            updateConnectionStatus('🟢 Connected', 'text-green-400');
-            updateDebug('Connected to server');
-            showFridayMessage('✅ Connected to AI Chat', 'success');
-            // Delay voice listening to ensure connection is stable
-            setTimeout(() => {
-                startVoiceListening();
-            }, 1000);
-        });
+    recognition.onstart = () => {
+        isListening = true;
+        updateStatus('🎙️', 'Listening...', 'Speak your question or command');
+        voiceWave.classList.remove('hidden');
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+    };
 
-        socket.on('disconnect', () => {
-            console.log('❌ Disconnected from server');
-            isConnected = false;
-            updateConnectionStatus('🔴 Disconnected', 'text-red-400');
-            updateDebug('Disconnected from server');
-            stopVoiceListening();
-            showFridayMessage('❌ Disconnected from AI Chat', 'error');
-        });
+    recognition.onresult = (event) => {
+        let finalTranscript = '';
+        let interimTranscript = '';
 
-        socket.on('receive_message', (data) => {
-            console.log('📨 Received message:', data);
-            updateDebug('Received AI message');
-            const message = data.message || data.response || 'No response';
-            const sender = data.sender || 'ai';
-            addMessage(message, sender);
-            hideTypingIndicator();
-            setTimeout(() => {
-                readMessageAloud(message);
-            }, 500);
-        });
-
-        socket.on('connect_error', (error) => {
-            console.error('❌ Connection error:', error);
-            updateConnectionStatus('❌ Connection Failed', 'text-red-400');
-            updateDebug(`Connection error: ${error.message || error}`);
-            stopVoiceListening();
-        });
-
-        socket.on('reconnect', () => {
-            console.log('🔄 Reconnected to server');
-            updateConnectionStatus('🟢 Reconnected', 'text-green-400');
-            updateDebug('Reconnected to server');
-        });
-
-        socket.on('reconnect_error', (error) => {
-            console.error('❌ Reconnection error:', error);
-            updateDebug(`Reconnection error: ${error.message || error}`);
-        });
-
-        socket.on('reconnect_attempt', (attempt) => {
-            console.log(`🔄 Reconnection attempt ${attempt}`);
-            updateConnectionStatus(`🔄 Reconnecting (${attempt}/10)...`, 'text-yellow-400');
-            updateDebug(`Reconnection attempt ${attempt}`);
-        });
-
-        // Force connection after setup
-        setTimeout(() => {
-            if (!isConnected) {
-                console.log('⏰ Forcing connection check...');
-                updateDebug('Forcing connection check...');
-                socket.connect();
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+                finalTranscript += transcript;
+            } else {
+                interimTranscript += transcript;
             }
-        }, 1000);
+        }
 
+        if (finalTranscript) {
+            processVoiceCommand(finalTranscript.trim());
+        } else if (interimTranscript) {
+            updateStatus('🎙️', 'Listening...', `"${interimTranscript}"`);
+        }
+    };
+
+    recognition.onerror = (event) => {
+        console.error('Voice recognition error:', event.error);
+        if (event.error === 'not-allowed') {
+            updateStatus('❌', 'Microphone Denied', 'Please allow microphone access');
+        } else {
+            updateStatus('⚠️', 'Voice Error', 'Restarting automatic mode...');
+            // Restart automatic listening after error
+            setTimeout(() => {
+                startAutomaticListening();
+            }, 2000);
+        }
+        stopListening();
+    };
+
+    recognition.onend = () => {
+        isListening = false;
+        voiceWave.classList.add('hidden');
+        if (isAutoMode) {
+            // Restart automatic listening
+            updateStatus('🔄', 'Restarting...', 'Automatic mode active');
+            setTimeout(() => {
+                startAutomaticListening();
+            }, 1000);
+        } else {
+            updateStatus('🎧', 'Friday Ready', 'Say "Hey Friday" for more help');
+            startBtn.classList.remove('hidden');
+            stopBtn.classList.add('hidden');
+        }
+    };
+
+    // Start listening automatically
+    try {
+        recognition.start();
     } catch (error) {
-        console.error('❌ Failed to create Socket.IO connection:', error);
-        updateConnectionStatus('❌ Setup Failed', 'text-red-400');
-        updateDebug(`Setup failed: ${error.message || error}`);
+        console.error('Error starting recognition:', error);
+        updateStatus('❌', 'Start Failed', 'Retrying automatic mode...');
+        setTimeout(() => {
+            startAutomaticListening();
+        }, 2000);
     }
 }
 
-function updateConnectionStatus(text, colorClass) {
-    console.log(`📊 Status update: ${text}`);
-    statusText.textContent = text;
-    statusText.className = `text-sm ${colorClass}`;
-}
-
-function updateVoiceStatus(text, colorClass) {
-    voiceText.textContent = text;
-    voiceText.className = `text-sm ${colorClass}`;
-}
-
-function updateDebug(text) {
-    debugText.textContent = `Debug: ${text}`;
-}
-
-// Voice listening functions
-function startVoiceListening() {
-    if (isListening) return;
-    updateDebug('Starting voice listening...');
-
-    // Check if microphone is already in use by emotion detector
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({ audio: true })
-            .then(stream => {
-                // Microphone is available, proceed with voice recognition
-                stream.getTracks().forEach(track => track.stop()); // Release the test stream
-
-                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-                    recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-                    recognition.lang = 'en-US';
-                    recognition.interimResults = false;
-                    recognition.maxAlternatives = 1;
-                    recognition.continuous = true;
-
-                    recognition.onstart = () => {
-                        isListening = true;
-                        updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
-                        updateDebug('Voice recognition started');
-                        showFridayMessage('🎙️ Voice chat active - speak to ask questions!', 'listening');
-                    };
-
-                    recognition.onresult = (event) => {
-                        const spokenText = event.results[event.results.length - 1][0].transcript.trim();
-                        console.log('🎤 Voice input:', spokenText);
-                        updateDebug(`Voice input: "${spokenText}"`);
-
-                        if (spokenText && spokenText.length > 0) {
-                            addMessage(spokenText, 'user');
-
-                            if (isConnected && socket) {
-                                console.log('📤 Sending message to server...');
-                                updateDebug('Sending message to server...');
-                                socket.emit('send_message', { message: spokenText });
-                                showTypingIndicator();
-                                updateVoiceStatus('🤔 Processing...', 'text-yellow-400');
-                            } else {
-                                console.warn('⚠️ Not connected, cannot send message');
-                                updateDebug('Not connected, cannot send message');
-                                showFridayMessage('⚠️ Not connected to server', 'warning');
-                            }
-                        }
-                    };
-
-                    recognition.onerror = (event) => {
-                        console.error('🎤 Voice recognition error:', event.error);
-                        updateDebug(`Voice error: ${event.error}`);
-                        if (event.error === 'not-allowed') {
-                            updateVoiceStatus('❌ Microphone access denied', 'text-red-400');
-                            showFridayMessage('❌ Please allow microphone access for voice chat', 'error');
-                        } else if (event.error === 'busy') {
-                            updateVoiceStatus('⏳ Microphone busy - waiting...', 'text-yellow-400');
-                            updateDebug('Microphone busy, retrying in 2 seconds...');
-                            setTimeout(() => {
-                                if (isConnected) {
-                                    startVoiceListening();
-                                }
-                            }, 2000);
-                        } else {
-                            setTimeout(() => {
-                                if (isConnected) {
-                                    startVoiceListening();
-                                }
-                            }, 1000);
-                        }
-                    };
-
-                    recognition.onend = () => {
-                        isListening = false;
-                        updateVoiceStatus('⏸️ Paused', 'text-gray-400');
-                        updateDebug('Voice recognition paused');
-
-                        if (isConnected) {
-                            setTimeout(() => {
-                                startVoiceListening();
-                            }, 500);
-                        }
-                    };
-
-                    try {
-                        recognition.start();
-                        updateDebug('Voice recognition start() called');
-                    } catch (error) {
-                        console.error('❌ Failed to start voice recognition:', error);
-                        updateDebug(`Failed to start voice recognition: ${error.message || error}`);
-                        updateVoiceStatus('❌ Voice start failed', 'text-red-400');
-                    }
-                } else {
-                    updateVoiceStatus('❌ Voice recognition not supported', 'text-red-400');
-                    updateDebug('Voice recognition not supported');
-                    showFridayMessage('❌ Voice recognition not supported in this browser', 'error');
-                }
-            })
-            .catch(error => {
-                console.error('❌ Microphone access error:', error);
-                updateDebug(`Microphone access error: ${error.name}`);
-                if (error.name === 'NotAllowedError') {
-                    updateVoiceStatus('❌ Microphone access denied', 'text-red-400');
-                    showFridayMessage('❌ Please allow microphone access for voice chat', 'error');
-                } else if (error.name === 'NotFoundError') {
-                    updateVoiceStatus('❌ No microphone found', 'text-red-400');
-                    showFridayMessage('❌ No microphone detected', 'error');
-                } else {
-                    updateVoiceStatus('❌ Microphone busy (emotion detector?)', 'text-yellow-400');
-                    updateDebug('Microphone busy - likely in use by emotion detector');
-                    showFridayMessage('⚠️ Microphone busy - stop emotion detector first', 'warning');
-                }
-            });
-    } else {
-        updateVoiceStatus('❌ Media devices not supported', 'text-red-400');
-        updateDebug('Media devices API not supported');
-        showFridayMessage('❌ Media devices not supported in this browser', 'error');
-    }
-}
-
-function stopVoiceListening() {
+function stopListening() {
     if (recognition && isListening) {
         recognition.stop();
     }
-    isListening = false;
-    updateVoiceStatus('🔇 Voice chat disabled', 'text-gray-400');
-    updateDebug('Voice listening stopped');
 }
 
-function readMessageAloud(message) {
-    if (isSpeaking) {
-        speechSynthesis.cancel();
-    }
+function processVoiceCommand(command) {
+    console.log('Processing command:', command);
+    addToChatHistory(command, 'user');
 
+    // Check for Friday wake word or direct commands
+    const hasWakeWord = /\b(hey|hi|okay?|)\s*friday\b/i.test(command);
+
+    if (hasWakeWord || isFridayActive) {
+        isFridayActive = true;
+
+        // Remove wake word and process command
+        const cleanCommand = command.replace(/\b(hey|hi|okay?|)\s*friday\b/i, '').trim();
+
+        if (cleanCommand) {
+            // Send to AI for processing
+            sendToAI(cleanCommand);
+        } else {
+            updateStatus('✅', 'Friday Active', 'What can I help you with?');
+            speakResponse('Yes? How can I help you with your studies?');
+        }
+    } else {
+        // Direct question/command - process it
+        sendToAI(command);
+    }
+}
+
+async function sendToAI(message) {
+    try {
+        updateStatus('🤔', 'Thinking...', 'Processing your request');
+
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                message: message,
+                emotion: currentEmotion
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.action === 'exit_chat') {
+            // Exit chat mode - redirect to home
+            addToChatHistory(data.response, 'friday');
+            speakResponse(data.response);
+            updateStatus('👋', 'Goodbye!', 'Returning to home page...');
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 2000);
+            return;
+        }
+
+        if (data.response) {
+            addToChatHistory(data.response, 'friday');
+            speakResponse(data.response);
+            updateStatus('✅', 'Response Ready', 'Friday answered your question');
+        } else {
+            throw new Error('No response from AI');
+        }
+
+    } catch (error) {
+        console.error('AI request failed:', error);
+        const errorMsg = 'Sorry, I couldn\'t process that right now. Please try again.';
+        addToChatHistory(errorMsg, 'friday');
+        speakResponse(errorMsg);
+        updateStatus('❌', 'Error', 'Please try again');
+    }
+}
+
+function speakResponse(text) {
     if ('speechSynthesis' in window) {
-        const utterance = new SpeechSynthesisUtterance(message);
-        utterance.lang = 'en-IN';
+        // Cancel any ongoing speech before starting new speech
+        speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
         utterance.rate = 0.9;
-        utterance.pitch = 0.8;
+        utterance.pitch = 1;
         utterance.volume = 1;
 
         utterance.onstart = () => {
-            isSpeaking = true;
-            updateVoiceStatus('🔊 Speaking...', 'text-purple-400');
-            updateDebug('Text-to-speech started');
+            updateStatus('🔊', 'Speaking...', 'Friday is responding');
         };
 
         utterance.onend = () => {
-            isSpeaking = false;
-            updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
-            updateDebug('Text-to-speech ended');
-        };
-
-        utterance.onerror = (error) => {
-            console.error('🔊 Speech synthesis error:', error);
-            isSpeaking = false;
-            updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
-            updateDebug(`TTS error: ${error.message || error}`);
+            updateStatus('🎧', 'Listening...', 'Automatic mode active');
         };
 
         speechSynthesis.speak(utterance);
-    } else {
-        console.warn('🔊 Text-to-speech not supported');
-        updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
-        updateDebug('Text-to-speech not supported');
     }
 }
 
-function addMessage(message, sender) {
-    const placeholder = chatContainer.querySelector('.text-center.text-gray-500');
+function addToChatHistory(message, sender) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message mb-4 p-4 rounded-xl ${
+        sender === 'user'
+            ? 'bg-blue-500/20 border border-blue-400/30 ml-auto max-w-md'
+            : 'bg-green-500/20 border border-green-400/30 mr-auto max-w-md'
+    }`;
+
+    messageDiv.innerHTML = `
+        <div class="flex items-center mb-2">
+            <span class="text-sm font-semibold ${sender === 'user' ? 'text-blue-300' : 'text-green-300'}">
+                ${sender === 'user' ? 'You' : 'Friday'}
+            </span>
+            <span class="text-xs text-slate-400 ml-2">
+                ${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+            </span>
+        </div>
+        <p class="text-white">${message}</p>
+    `;
+
+    // Remove placeholder if it exists
+    const placeholder = chatHistoryDiv.querySelector('.text-center.text-slate-400');
     if (placeholder) {
         placeholder.remove();
     }
 
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `message-bubble mb-4 p-4 rounded-2xl max-w-xs lg:max-w-md xl:max-w-lg ${
-        sender === 'user'
-            ? 'bg-green-600 text-white ml-auto'
-            : 'bg-gray-700 text-gray-100 mr-auto'
-    }`;
-
-    messageDiv.innerHTML = message.replace(/\n/g, '<br>');
-
-    const timestamp = document.createElement('div');
-    timestamp.className = 'text-xs opacity-70 mt-2';
-    timestamp.textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-    messageDiv.appendChild(timestamp);
-
-    chatContainer.appendChild(messageDiv);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
+    chatHistoryDiv.appendChild(messageDiv);
+    chatHistoryDiv.scrollTop = chatHistoryDiv.scrollHeight;
 }
 
-function showTypingIndicator() {
-    isTyping = true;
-    const typingDiv = document.createElement('div');
-    typingDiv.id = 'typingIndicator';
-    typingDiv.className = 'bg-gray-700 text-gray-100 mr-auto p-4 rounded-2xl max-w-xs';
-    typingDiv.innerHTML = `
-        <div class="flex items-center space-x-2">
-            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
-            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
-            <span class="text-sm">AI is thinking...</span>
-        </div>
-    `;
-    chatContainer.appendChild(typingDiv);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
+function updateStatus(icon, title, subtitle) {
+    statusIcon.textContent = icon;
+    statusText.textContent = title;
+    statusSubtext.textContent = subtitle;
 }
 
-function hideTypingIndicator() {
-    isTyping = false;
-    const typingIndicator = document.getElementById('typingIndicator');
-    if (typingIndicator) {
-        typingIndicator.remove();
-    }
-}
+// Event listeners for manual controls (if needed)
+startBtn.addEventListener('click', () => {
+    isAutoMode = false;
+    startAutomaticListening();
+});
 
-function showFridayMessage(message, type = 'info') {
-    const existing = document.getElementById('fridayMessage');
-    if (existing) existing.remove();
+stopBtn.addEventListener('click', () => {
+    isAutoMode = false;
+    stopListening();
+});
 
-    const messageDiv = document.createElement('div');
-    messageDiv.id = 'fridayMessage';
-    messageDiv.className = `fixed bottom-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 max-w-sm text-white font-semibold`;
-
-    switch(type) {
-        case 'listening':
-            messageDiv.className += ' bg-blue-600';
-            break;
-        case 'success':
-            messageDiv.className += ' bg-green-600';
-            break;
-        case 'error':
-            messageDiv.className += ' bg-red-600';
-            break;
-        case 'warning':
-            messageDiv.className += ' bg-yellow-600';
-            break;
-        default:
-            messageDiv.className += ' bg-gray-800';
-    }
-
-    messageDiv.innerHTML = `<div class="flex items-center"><span>${message}</span></div>`;
-    document.body.appendChild(messageDiv);
-
-    const hideDelay = type === 'error' ? 5000 : type === 'listening' ? 3000 : 2000;
-    setTimeout(() => {
-        if (messageDiv.parentNode) {
-            messageDiv.remove();
-        }
-    }, hideDelay);
-}
-
-// Manual test function
-function testConnection() {
-    console.log('🧪 Manual connection test triggered');
-    updateDebug('Manual test triggered');
-
-    if (isConnected && socket) {
-        console.log('📤 Sending test message...');
-        updateDebug('Sending test message...');
-        socket.emit('send_message', { message: 'Test message from manual button' });
-        showTypingIndicator();
-        updateVoiceStatus('🤔 Testing...', 'text-yellow-400');
-    } else {
-        console.warn('⚠️ Not connected for manual test');
-        updateDebug('Not connected for manual test');
-        showFridayMessage('⚠️ Not connected - cannot send test message', 'warning');
-    }
-}
+// Quick command buttons
+document.querySelectorAll('.quick-cmd').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const command = btn.dataset.cmd;
+        addToChatHistory(command, 'user');
+        sendToAI(command);
+    });
+});
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('🎯 Voice Chat page loaded, initializing...');
-    updateConnectionStatus('🔄 Connecting...', 'text-yellow-400');
-    updateDebug('Page loaded, initializing...');
-    initSocket();
-
-    // Add test button listener
-    testButton.addEventListener('click', testConnection);
-
-    // Check connection status after 5 seconds
-    setTimeout(() => {
-        if (isConnected) {
-            updateDebug('Connection confirmed, starting voice...');
-            addMessage('Hello! I\'m your AI study companion. Speak to ask me anything about science!', 'ai');
-            setTimeout(() => {
-                readMessageAloud('Hello! I\'m your AI study companion. Speak to ask me anything about science!');
-            }, 1000);
-        } else {
-            console.warn('⚠️ Still not connected after 5 seconds');
-            updateDebug('Still not connected after 5 seconds');
-            showFridayMessage('⚠️ Connection taking longer than expected', 'warning');
-        }
-    }, 5000);
+    initFriday();
 });
 </script>
+
+<style>
+.wave-bar {
+    width: 4px;
+    height: 20px;
+    background: #10b981;
+    border-radius: 2px;
+    animation: wave 1.5s ease-in-out infinite;
+}
+
+@keyframes wave {
+    0%, 100% { height: 20px; }
+    50% { height: 40px; }
+}
+
+.message {
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.quick-cmd {
+    transition: all 0.3s ease;
+}
+
+.quick-cmd:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+</style>
 {% endblock %}

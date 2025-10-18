@@ -68,23 +68,25 @@ document.addEventListener('DOMContentLoaded', function() {
             window.voiceSupported = false;
         }
 
-        // Global voice command handler
+        // Global voice command handler - DISABLED when on chat page
         window.handleVoiceCommand = function(command) {
             const cmd = command.toLowerCase().trim();
+
+            // If on chat page, don't process global commands - let chat page handle it
+            if (window.location.pathname === '/chat') {
+                return;
+            }
 
             // Check if user is addressing Friday
             const isAddressingFriday = cmd.includes('friday') || cmd.includes('hey friday') || cmd.includes('hi friday') || cmd.includes('hello friday');
 
             if (isAddressingFriday) {
-                showNotification('Yes, I\'m here! How can I help you?', 'success');
-                // Remove "friday" from command for processing
-                const cleanCmd = cmd.replace(/friday|hey friday|hi friday|hello friday/g, '').trim();
-                if (cleanCmd) {
-                    processCommand(cleanCmd);
-                }
-            } else {
-                processCommand(cmd);
+                showNotification('Friday is active in chat mode. Visit /chat for voice interaction.', 'info');
+                return;
             }
+
+            // Process other commands only if not on chat page
+            processCommand(cmd);
         };
 
         function processCommand(cmd) {
@@ -123,8 +125,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 openMenus.forEach(menu => menu.classList.remove('open'));
             }
 
-            // Voice command shortcut (Ctrl+Shift+V)
-            if (e.ctrlKey && e.shiftKey && e.key === 'V') {
+            // Voice command shortcut (Ctrl+Shift+V) - DISABLED on chat page
+            if (window.location.pathname !== '/chat' && e.ctrlKey && e.shiftKey && e.key === 'V') {
                 e.preventDefault();
                 startVoiceCommand();
             }

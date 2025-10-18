@@ -19,6 +19,13 @@ def init_db():
                     user_message TEXT,
                     ai_response TEXT
                 )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS quizzes (
+                    id INTEGER PRIMARY KEY,
+                    timestamp TEXT,
+                    topic TEXT,
+                    score INTEGER,
+                    total_questions INTEGER
+                )''')
     conn.commit()
     conn.close()
 
@@ -37,6 +44,15 @@ def log_chat(user_message, ai_response):
     timestamp = datetime.now().isoformat()
     c.execute("INSERT INTO chats (timestamp, user_message, ai_response) VALUES (?, ?, ?)",
               (timestamp, user_message, ai_response))
+    conn.commit()
+    conn.close()
+
+def log_quiz_completion(topic, score, total_questions):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    timestamp = datetime.now().isoformat()
+    c.execute("INSERT INTO quizzes (timestamp, topic, score, total_questions) VALUES (?, ?, ?, ?)",
+              (timestamp, topic, score, total_questions))
     conn.commit()
     conn.close()
 
@@ -75,8 +91,12 @@ def get_emotions_detected_today():
     return count
 
 def get_quizzes_completed():
-    # Placeholder - implement based on quiz completion logging
-    return 0
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM quizzes")
+    count = c.fetchone()[0]
+    conn.close()
+    return count
 
 def export_emotions_csv():
     data = get_emotion_data()
