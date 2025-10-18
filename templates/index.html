@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Emotion-Based AI Study Companion{% endblock %}
+
+{% block content %}
+<!-- Hero Section with Edtech Background -->
+<div class="hero-section bg-cover bg-center bg-no-repeat relative py-32" style="background-image: url('{{ url_for('static', filename='images/bg.jpg') }}');">
+    <div class="absolute inset-0 bg-black bg-opacity-60"></div>
+    <div class="relative text-center z-10">
+        <h1 class="text-6xl font-bold text-white mb-4 drop-shadow-lg">Welcome to Friday</h1>
+        <p class="text-2xl text-gray-200 mb-8 drop-shadow-md">Your Emotion-Smart AI Study Companion for Differently-Abled Students</p>
+        <p class="text-lg text-gray-300 mb-12 max-w-2xl mx-auto drop-shadow-sm">Experience personalized learning with real-time emotion detection, AI tutoring, and interactive tools designed to support your educational journey.</p>
+        <div class="flex justify-center space-x-4">
+            <a href="/detector" class="bg-green-500 hover:bg-green-600 px-8 py-4 rounded-lg text-white font-semibold transition duration-300 transform hover:scale-105 shadow-lg">Get Started</a>
+            <a href="/chat" class="bg-blue-500 hover:bg-blue-600 px-8 py-4 rounded-lg text-white font-semibold transition duration-300 transform hover:scale-105 shadow-lg">Try AI Chat</a>
+        </div>
+    </div>
+</div>
+
+<div class="text-center py-20">
+    <h1 class="text-5xl font-bold text-green-400 mb-4">Friday - AI Study Companion</h1>
+    <p class="text-xl text-gray-300 mb-8">Your Emotion-Smart Study Partner for Differently-Abled Students</p>
+
+    <!-- Quick Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-12" id="quickStats">
+        <div class="bg-gray-800 p-4 rounded-lg">
+            <div class="text-2xl font-bold text-green-400" id="sessionsToday">0</div>
+            <div class="text-sm text-gray-400">Sessions Today</div>
+        </div>
+        <div class="bg-gray-800 p-4 rounded-lg">
+            <div class="text-2xl font-bold text-blue-400" id="questionsAsked">0</div>
+            <div class="text-sm text-gray-400">Questions Asked</div>
+        </div>
+        <div class="bg-gray-800 p-4 rounded-lg">
+            <div class="text-2xl font-bold text-purple-400" id="emotionsDetected">0</div>
+            <div class="text-sm text-gray-400">Emotions Detected</div>
+        </div>
+        <div class="bg-gray-800 p-4 rounded-lg">
+            <div class="text-2xl font-bold text-yellow-400" id="quizzesCompleted">0</div>
+            <div class="text-sm text-gray-400">Quizzes Completed</div>
+        </div>
+    </div>
+
+    <!-- Main Feature Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mt-12">
+        <a href="/detector" class="bg-gray-800 p-6 rounded-lg hover:bg-gray-700 transition duration-300 transform hover:scale-105">
+            <div class="text-4xl mb-4">📹</div>
+            <h3 class="text-2xl font-semibold text-blue-400 mb-2">Live Emotion Detector</h3>
+            <p class="text-gray-300 mb-4">Real-time facial emotion recognition with webcam streaming</p>
+            <button class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded transition">Start Detection</button>
+        </a>
+        <a href="/chat" class="bg-gray-800 p-6 rounded-lg hover:bg-gray-700 transition duration-300 transform hover:scale-105">
+            <div class="text-4xl mb-4">🤖</div>
+            <h3 class="text-2xl font-semibold text-green-400 mb-2">AI Study Helper</h3>
+            <p class="text-gray-300 mb-4">Chat with Groq AI for instant tutoring and voice explanations</p>
+            <button class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded transition">Start Chat</button>
+        </a>
+        <a href="/dashboard" class="bg-gray-800 p-6 rounded-lg hover:bg-gray-700 transition duration-300 transform hover:scale-105">
+            <div class="text-4xl mb-4">📊</div>
+            <h3 class="text-2xl font-semibold text-purple-400 mb-2">Emotion Analytics</h3>
+            <p class="text-gray-300 mb-4">Track your emotions and study progress with interactive charts</p>
+            <button class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded transition">View Analytics</button>
+        </a>
+    </div>
+
+    <!-- Secondary Features -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
+        <a href="/motivation" class="bg-gray-800 p-6 rounded-lg hover:bg-gray-700 transition duration-300">
+            <div class="text-3xl mb-4">🎯</div>
+            <h3 class="text-xl font-semibold text-yellow-400 mb-2">Motivation Zone</h3>
+            <p class="text-gray-300">Get personalized motivation based on your current emotion</p>
+        </a>
+        <a href="/learning" class="bg-gray-800 p-6 rounded-lg hover:bg-gray-700 transition duration-300">
+            <div class="text-3xl mb-4">📚</div>
+            <h3 class="text-xl font-semibold text-red-400 mb-2">Learning Hub</h3>
+            <p class="text-gray-300">Interactive quizzes and concept cards for science topics</p>
+        </a>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="mt-12">
+        <h2 class="text-2xl font-bold mb-6">Quick Actions</h2>
+        <div class="flex flex-wrap justify-center gap-4">
+            <button onclick="startVoiceCommand()" class="bg-green-600 hover:bg-green-700 px-6 py-3 rounded-lg transition duration-300 flex items-center">
+                <span class="mr-2">🎤</span> Voice Command
+            </button>
+            <a href="/settings" class="bg-gray-700 hover:bg-gray-600 px-6 py-3 rounded-lg transition duration-300 flex items-center">
+                <span class="mr-2">⚙️</span> Settings
+            </a>
+            <button onclick="showDailyReport()" class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg transition duration-300 flex items-center">
+                <span class="mr-2">📈</span> Daily Report
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Update stats on page load and periodically
+document.addEventListener('DOMContentLoaded', function() {
+    updateStats();
+    setInterval(updateStats, 10000); // Update every 10 seconds
+});
+
+function updateStats() {
+    fetch('/api/stats')
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('sessionsToday').textContent = data.sessions_today;
+            document.getElementById('questionsAsked').textContent = data.questions_asked;
+            document.getElementById('emotionsDetected').textContent = data.emotions_detected;
+            document.getElementById('quizzesCompleted').textContent = data.quizzes_completed;
+        })
+        .catch(error => {
+            console.error('Error updating stats:', error);
+        });
+}
+
+let voiceRecognition = null;
+let isVoiceModeActive = false;
+
+// Voice command functionality is now handled globally by voice_handler.js
+// This function is kept for backward compatibility but delegates to global handler
+function startVoiceCommand() {
+    if (isGlobalVoiceActive) {
+        stopGlobalVoiceRecognition();
+        alert('Voice mode deactivated.');
+    } else {
+        startGlobalVoiceRecognition();
+        alert('Voice mode activated. Say "Hey Friday" followed by your command.');
+    }
+}
+
+function handleVoiceCommand(command) {
+    // Check if command starts with "hey friday"
+    if (!command.startsWith('hey friday')) {
+        return; // Ignore commands that don't start with wake word
+    }
+
+    // Remove "hey friday" from command
+    const cleanCommand = command.replace('hey friday', '').trim();
+
+    if (cleanCommand.includes('start emotion') || cleanCommand.includes('emotion detector') || cleanCommand.includes('detect emotion')) {
+        window.location.href = '/detector';
+    } else if (cleanCommand.includes('chat') || cleanCommand.includes('ai helper') || cleanCommand.includes('talk to ai')) {
+        window.location.href = '/chat';
+    } else if (cleanCommand.includes('analytics') || cleanCommand.includes('dashboard') || cleanCommand.includes('show stats')) {
+        window.location.href = '/dashboard';
+    } else if (cleanCommand.includes('motivation') || cleanCommand.includes('motivate me')) {
+        window.location.href = '/motivation';
+    } else if (cleanCommand.includes('learning') || cleanCommand.includes('quiz') || cleanCommand.includes('take quiz')) {
+        window.location.href = '/learning';
+    } else if (cleanCommand.includes('settings') || cleanCommand.includes('preferences')) {
+        window.location.href = '/settings';
+    } else if (cleanCommand.includes('daily report') || cleanCommand.includes('show report')) {
+        showDailyReport();
+    } else if (cleanCommand.includes('stop') || cleanCommand.includes('deactivate')) {
+        if (voiceRecognition) {
+            voiceRecognition.stop();
+        }
+        isVoiceModeActive = false;
+        alert('Voice mode deactivated.');
+    } else {
+        alert('Command not recognized. Try: "hey friday start emotion detector", "hey friday open chat", etc.');
+    }
+}
+
+function showDailyReport() {
+    fetch('/api/recent_emotions')
+        .then(response => response.json())
+        .then(data => {
+            if (data.length === 0) {
+                alert('No emotion data available yet. Start emotion detection to generate reports.');
+                return;
+            }
+
+            // Calculate daily statistics
+            const today = new Date();
+            const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() / 1000;
+
+            const todayEmotions = data.filter(d => d.timestamp >= todayStart);
+
+            if (todayEmotions.length === 0) {
+                alert('No emotion data for today. Start emotion detection to generate reports.');
+                return;
+            }
+
+            // Calculate stats
+            const emotionCounts = {};
+            let totalConfidence = 0;
+
+            todayEmotions.forEach(emotion => {
+                emotionCounts[emotion.emotion] = (emotionCounts[emotion.emotion] || 0) + 1;
+                totalConfidence += emotion.confidence;
+            });
+
+            const avgConfidence = (totalConfidence / todayEmotions.length * 100).toFixed(1);
+            const mostFrequentEmotion = Object.keys(emotionCounts).reduce((a, b) =>
+                emotionCounts[a] > emotionCounts[b] ? a : b
+            );
+
+            // Show report
+            const report = `
+Daily Study Report - ${today.toDateString()}
+
+📊 Total Emotions Detected: ${todayEmotions.length}
+🎯 Most Frequent Emotion: ${mostFrequentEmotion}
+📈 Average Confidence: ${avgConfidence}%
+
+Emotion Breakdown:
+${Object.entries(emotionCounts).map(([emotion, count]) =>
+    `• ${emotion}: ${count} times (${((count/todayEmotions.length)*100).toFixed(1)}%)`
+).join('\n')}
+
+Keep up the great work with your studies! 💪
+            `;
+
+            alert(report);
+        })
+        .catch(error => {
+            console.error('Error generating report:', error);
+            alert('Error generating daily report. Please try again.');
+        });
+}
+
+// Make functions globally available for voice commands
+window.showDailyReport = showDailyReport;
+window.startVoiceCommand = startVoiceCommand;
+</script>
+{% endblock %}

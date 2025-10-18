@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Friday - AI Study Companion{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="bg-gray-900 text-gray-100 font-poppins">
+    <nav class="bg-gray-800 p-4">
+        <div class="container mx-auto flex justify-between items-center">
+            <a href="/" class="text-2xl font-bold text-green-400">Friday</a>
+            <ul class="flex space-x-4">
+                <li><a href="/" class="hover:text-green-400 transition duration-300" title="Welcome page with app overview">🏠 Home</a></li>
+                <li><a href="/detector" class="hover:text-green-400 transition duration-300" title="Real-time emotion detection via webcam">📹 Emotion Detector</a></li>
+                <li><a href="/chat" class="hover:text-green-400 transition duration-300" title="AI-powered study chat with voice support">💬 AI Chat</a></li>
+                <li><a href="/dashboard" class="hover:text-green-400 transition duration-300" title="Emotion analytics and progress tracking">📊 Analytics</a></li>
+                <li><a href="/motivation" class="hover:text-green-400 transition duration-300" title="Emotion-based motivational content">🎯 Motivation</a></li>
+                <li><a href="/learning" class="hover:text-green-400 transition duration-300" title="Interactive quizzes and concept cards">📚 Learning Hub</a></li>
+                <li><a href="/settings" class="hover:text-green-400 transition duration-300" title="Accessibility and voice settings">⚙️ Settings</a></li>
+            </ul>
+        </div>
+    </nav>
+    <main class="container mx-auto p-4">
+        {% block content %}{% endblock %}
+    </main>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/voice_handler.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,9 @@
+Flask==3.1.2
+Flask-SocketIO==5.5.1
+opencv-python==4.12.0.88
+groq==0.32.0
+matplotlib==3.10.7
+plotly==6.3.1
+sqlite3
+eventlet==0.33.3
+python-socketio==5.8.0

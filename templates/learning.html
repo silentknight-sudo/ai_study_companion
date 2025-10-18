@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Learning Hub{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-8 text-orange-400">Learning Hub</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="bg-gray-800 p-6 rounded-lg">
+            <h3 class="text-xl font-semibold mb-4">Concept Cards</h3>
+            <div id="conceptCard" class="bg-gray-700 p-4 rounded mb-4">
+                <h4 id="conceptTitle" class="font-bold">Photosynthesis</h4>
+                <p id="conceptDesc">The process by which plants make food using sunlight.</p>
+            </div>
+            <button id="nextConceptBtn" class="bg-orange-600 hover:bg-orange-700 px-4 py-2 rounded">Next Concept</button>
+        </div>
+        <div class="bg-gray-800 p-6 rounded-lg">
+            <h3 class="text-xl font-semibold mb-4">Quick Quiz</h3>
+            <div id="quizContainer">
+                <p id="question">What is the powerhouse of the cell?</p>
+                <div class="mt-4 space-y-2">
+                    <button class="quiz-option bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded w-full text-left">Nucleus</button>
+                    <button class="quiz-option bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded w-full text-left">Mitochondria</button>
+                    <button class="quiz-option bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded w-full text-left">Ribosome</button>
+                    <button class="quiz-option bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded w-full text-left">Endoplasmic Reticulum</button>
+                </div>
+            </div>
+            <button id="newQuizBtn" class="bg-orange-600 hover:bg-orange-700 px-4 py-2 rounded mt-4">New Quiz</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const concepts = [
+    { title: 'Photosynthesis', desc: 'The process by which plants make food using sunlight.' },
+    { title: 'Mitosis', desc: 'Cell division that results in two identical daughter cells.' },
+    { title: 'Newton\'s Laws', desc: 'Fundamental principles of physics governing motion.' },
+    { title: 'Water Cycle', desc: 'The continuous movement of water on, above, and below the surface of the Earth.' }
+];
+
+let currentConcept = 0;
+
+document.getElementById('nextConceptBtn').addEventListener('click', () => {
+    currentConcept = (currentConcept + 1) % concepts.length;
+    const concept = concepts[currentConcept];
+    document.getElementById('conceptTitle').textContent = concept.title;
+    document.getElementById('conceptDesc').textContent = concept.desc;
+});
+
+document.getElementById('newQuizBtn').addEventListener('click', () => {
+    const topic = prompt('Enter a science topic for the quiz:') || 'general science';
+    fetch(`/api/generate_quiz?topic=${encodeURIComponent(topic)}`)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('quizContainer').innerHTML = `<p>${data.quiz}</p>`;
+        });
+});
+
+// Make quiz generation function globally available for voice commands
+window.generateQuiz = () => {
+    const topic = 'general science'; // Default topic for voice commands
+    fetch(`/api/generate_quiz?topic=${encodeURIComponent(topic)}`)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('quizContainer').innerHTML = `<p>${data.quiz}</p>`;
+        });
+};
+
+document.querySelectorAll('.quiz-option').forEach(option => {
+    option.addEventListener('click', () => {
+        const question = document.getElementById('question').textContent;
+        const answer = option.textContent;
+        fetch('/api/check_answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question, answer })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.result.toLowerCase().includes('correct')) {
+                option.classList.add('bg-green-600');
+                alert('Correct!');
+            } else {
+                option.classList.add('bg-red-600');
+                alert('Incorrect. ' + data.result);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

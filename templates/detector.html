@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Emotion Detector{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-8 text-blue-400">Live Emotion Detector</h2>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div>
+            <video id="video" autoplay class="w-full rounded-lg border-2 border-blue-400"></video>
+            <div class="mt-4 text-center">
+                <div id="status" class="text-sm text-gray-400">Initializing camera...</div>
+            </div>
+        </div>
+        <div>
+            <div id="emotionDisplay" class="bg-gray-800 p-6 rounded-lg">
+                <h3 class="text-xl font-semibold mb-4">Current Emotion</h3>
+                <div id="emotion" class="text-4xl font-bold text-green-400 mb-2">Neutral</div>
+                <div class="w-full bg-gray-700 rounded-full h-4">
+                    <div id="confidenceBar" class="bg-green-400 h-4 rounded-full" style="width: 0%"></div>
+                </div>
+                <p id="confidenceText" class="mt-2">Confidence: 0%</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const video = document.getElementById('video');
+const emotionDisplay = document.getElementById('emotion');
+const confidenceBar = document.getElementById('confidenceBar');
+const confidenceText = document.getElementById('confidenceText');
+const statusDiv = document.getElementById('status');
+
+const socket = io();
+
+// Auto-start emotion detection when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('Emotion detector page loaded');
+    startEmotionDetection();
+});
+
+// Make functions globally available for voice commands
+window.startEmotionDetection = () => {
+    socket.emit('start_emotion_detection');
+    statusDiv.textContent = 'Starting emotion detection...';
+    showFridayMessage('📹 Starting emotion detection...', 'action');
+};
+
+window.stopEmotionDetection = () => {
+    socket.emit('stop_emotion_detection');
+    statusDiv.textContent = 'Stopping emotion detection...';
+    showFridayMessage('⏹️ Stopping emotion detection...', 'action');
+};
+
+// Auto-start detection
+function startEmotionDetection() {
+    socket.emit('start_emotion_detection');
+    statusDiv.textContent = 'Emotion detection active...';
+    showFridayMessage('📹 Emotion detection started automatically', 'success');
+}
+
+socket.on('emotion_update', (data) => {
+    emotionDisplay.textContent = data.emotion;
+    const confidencePercent = (data.confidence * 100).toFixed(1);
+    confidenceBar.style.width = confidencePercent + '%';
+    confidenceText.textContent = `Confidence: ${confidencePercent}%`;
+    // Update background based on emotion
+    updateBackground(data.emotion);
+});
+
+socket.on('status', (data) => {
+    statusDiv.textContent = data.message;
+});
+
+function updateBackground(emotion) {
+    const colors = {
+        happy: '#39FF14',
+        neutral: '#00BFFF',
+        angry: '#FF0000',
+        surprise: '#FFFF00',
+        sad: '#800080'
+    };
+    document.body.style.background = `linear-gradient(135deg, #0F0F0F 0%, ${colors[emotion] || '#1E1E1E'} 100%)`;
+}
+
+// Get user media and auto-start detection
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        video.srcObject = stream;
+        statusDiv.textContent = 'Camera ready - Detection active';
+        // Auto-start detection after camera is ready
+        setTimeout(() => {
+            startEmotionDetection();
+        }, 1000);
+    })
+    .catch(err => {
+        console.error('Error accessing webcam:', err);
+        statusDiv.textContent = 'Camera access denied - using fallback detection';
+        // Still start detection even without camera (will use random emotions)
+        setTimeout(() => {
+            startEmotionDetection();
+        }, 1000);
+    });
+
+// Friday message display function
+function showFridayMessage(message, type = 'info') {
+    // Remove existing message
+    const existing = document.getElementById('fridayMessage');
+    if (existing) existing.remove();
+
+    // Create message element
+    const messageDiv = document.createElement('div');
+    messageDiv.id = 'fridayMessage';
+    messageDiv.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 max-w-sm text-white font-semibold`;
+
+    // Style based on type
+    switch(type) {
+        case 'listening':
+            messageDiv.className += ' bg-blue-600';
+            break;
+        case 'action':
+            messageDiv.className += ' bg-green-600';
+            break;
+        case 'error':
+            messageDiv.className += ' bg-red-600';
+            break;
+        case 'warning':
+            messageDiv.className += ' bg-yellow-600';
+            break;
+        case 'stopped':
+            messageDiv.className += ' bg-gray-600';
+            break;
+        case 'interim':
+            messageDiv.className += ' bg-purple-600';
+            break;
+        case 'success':
+            messageDiv.className += ' bg-green-600';
+            break;
+        default:
+            messageDiv.className += ' bg-gray-800';
+    }
+
+    messageDiv.innerHTML = `
+        <div class="flex items-center">
+            <span class="mr-2">${message}</span>
+        </div>
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // Auto-hide after appropriate time
+    const hideDelay = type === 'error' ? 5000 : type === 'listening' ? 3000 : 2000;
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, hideDelay);
+}
+</script>
+{% endblock %}

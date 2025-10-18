@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Motivation Zone{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto text-center">
+    <h2 class="text-3xl font-bold mb-8 text-yellow-400">Motivation Zone</h2>
+    <div id="quote" class="bg-gray-800 p-8 rounded-lg mb-8">
+        <p class="text-xl italic">"The only way to do great work is to love what you do." - Steve Jobs</p>
+    </div>
+    <button id="newQuoteBtn" class="bg-yellow-600 hover:bg-yellow-700 px-6 py-2 rounded mb-8">Get New Quote</button>
+    <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-xl font-semibold mb-4">Current Emotion-Based Motivation</h3>
+        <p id="motivationText">Detect your emotion to get personalized motivation!</p>
+        <button id="detectEmotionBtn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded mt-4">Detect Emotion</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const quotes = [
+    "Believe you can and you're halfway there. - Theodore Roosevelt",
+    "The future belongs to those who believe in the beauty of their dreams. - Eleanor Roosevelt",
+    "You miss 100% of the shots you don't take. - Wayne Gretzky",
+    "The best way to predict the future is to create it. - Peter Drucker",
+    "Don't watch the clock; do what it does. Keep going. - Sam Levenson"
+];
+
+document.getElementById('newQuoteBtn').addEventListener('click', () => {
+    getNewQuote();
+});
+
+document.getElementById('detectEmotionBtn').addEventListener('click', () => {
+    detectEmotionForMotivation();
+});
+
+// Global functions for Friday voice commands
+window.getNewQuote = () => {
+    const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+    document.getElementById('quote').innerHTML = `<p class="text-xl italic">"${randomQuote}"</p>`;
+    showFridayMessage('💭 New quote loaded!', 'success');
+};
+
+window.detectEmotionForMotivation = () => {
+    // Trigger emotion detection via socket
+    const socket = io();
+    socket.emit('start_emotion_detection');
+    showFridayMessage('📹 Detecting emotion...', 'action');
+
+    setTimeout(() => {
+        socket.emit('stop_emotion_detection');
+        // Get current emotion from recent data
+        fetch('/api/emotion_data')
+            .then(response => response.json())
+            .then(data => {
+                if (data.length > 0) {
+                    const currentEmotion = data[data.length - 1].emotion;
+                    let motivationText = '';
+                    switch(currentEmotion) {
+                        case 'happy':
+                            motivationText = "You're in a great mood! Keep that positive energy going!";
+                            break;
+                        case 'sad':
+                            motivationText = "It's okay to feel down sometimes. Remember, every cloud has a silver lining. You've got this!";
+                            break;
+                        case 'neutral':
+                            motivationText = "Steady and focused - that's the key to success!";
+                            break;
+                        case 'angry':
+                            motivationText = "Take a deep breath. Channel that energy into productive study time!";
+                            break;
+                        case 'surprise':
+                            motivationText = "Embrace the unexpected! Learning is full of surprises!";
+                            break;
+                        case 'fear':
+                            motivationText = "Fear is just excitement in disguise. You've got the courage to learn!";
+                            break;
+                        case 'disgust':
+                            motivationText = "Turn that feeling into determination. You're capable of great things!";
+                            break;
+                        default:
+                            motivationText = "Keep pushing forward! Every step counts.";
+                    }
+                    document.getElementById('motivationText').textContent = motivationText;
+                    showFridayMessage('🎯 Personalized motivation ready!', 'success');
+                } else {
+                    showFridayMessage('❌ No emotion data found', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error getting emotion data:', error);
+                showFridayMessage('❌ Failed to detect emotion', 'error');
+            });
+    }, 2000); // Wait 2 seconds for detection
+};
+
+// Friday message display function
+function showFridayMessage(message, type = 'info') {
+    // Remove existing message
+    const existing = document.getElementById('fridayMessage');
+    if (existing) existing.remove();
+
+    // Create message element
+    const messageDiv = document.createElement('div');
+    messageDiv.id = 'fridayMessage';
+    messageDiv.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 max-w-sm text-white font-semibold`;
+
+    // Style based on type
+    switch(type) {
+        case 'listening':
+            messageDiv.className += ' bg-blue-600';
+            break;
+        case 'action':
+            messageDiv.className += ' bg-green-600';
+            break;
+        case 'error':
+            messageDiv.className += ' bg-red-600';
+            break;
+        case 'warning':
+            messageDiv.className += ' bg-yellow-600';
+            break;
+        case 'stopped':
+            messageDiv.className += ' bg-gray-600';
+            break;
+        case 'interim':
+            messageDiv.className += ' bg-purple-600';
+            break;
+        case 'success':
+            messageDiv.className += ' bg-green-600';
+            break;
+        default:
+            messageDiv.className += ' bg-gray-800';
+    }
+
+    messageDiv.innerHTML = `
+        <div class="flex items-center">
+            <span class="mr-2">${message}</span>
+        </div>
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // Auto-hide after appropriate time
+    const hideDelay = type === 'error' ? 5000 : type === 'listening' ? 3000 : 2000;
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, hideDelay);
+}
+</script>
+{% endblock %}

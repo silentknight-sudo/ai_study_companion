@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Emotion Analytics Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-8 text-purple-400">Emotion Analytics Dashboard</h2>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="bg-gray-800 p-6 rounded-lg">
+            <h3 class="text-xl font-semibold mb-4">Emotion Over Time</h3>
+            <div id="emotionChart" class="h-64"></div>
+        </div>
+        <div class="bg-gray-800 p-6 rounded-lg">
+            <h3 class="text-xl font-semibold mb-4">Emotion Frequency</h3>
+            <div id="pieChart" class="h-64"></div>
+        </div>
+    </div>
+    <div class="mt-8 bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-xl font-semibold mb-4">Average Mood Score</h3>
+        <div class="text-4xl font-bold text-green-400" id="avgMood">Calculating...</div>
+    </div>
+    <div class="mt-8 text-center">
+        <button id="exportBtn" class="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded">Download as CSV</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Load initial data
+    loadEmotionData();
+
+    // Set up auto-refresh every 5 seconds
+    setInterval(loadEmotionData, 5000);
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+        window.exportData();
+    });
+
+    // Make export function globally available for voice commands
+    window.exportData = () => {
+        showFridayMessage('📊 Exporting emotion data...', 'action');
+        window.location.href = '/api/export_emotions';
+        setTimeout(() => {
+            showFridayMessage('✅ CSV file downloaded!', 'success');
+        }, 1000);
+    };
+
+    // Make announce stats function globally available for voice commands
+    window.announceStats = () => {
+        fetch('/api/recent_emotions')
+            .then(response => response.json())
+            .then(data => {
+                if (data.length === 0) {
+                    showFridayMessage('❌ No emotion data available', 'error');
+                    return;
+                }
+
+                // Calculate stats
+                const emotionCounts = {};
+                let totalConfidence = 0;
+
+                data.forEach(emotion => {
+                    emotionCounts[emotion.emotion] = (emotionCounts[emotion.emotion] || 0) + 1;
+                    totalConfidence += emotion.confidence;
+                });
+
+                const avgConfidence = (totalConfidence / data.length * 100).toFixed(1);
+                const mostFrequentEmotion = Object.keys(emotionCounts).reduce((a, b) =>
+                    emotionCounts[a] > emotionCounts[b] ? a : b
+                );
+
+                const statsMessage = `📊 Total detections: ${data.length}. Most frequent emotion: ${mostFrequentEmotion}. Average confidence: ${avgConfidence}%.`;
+                showFridayMessage(statsMessage, 'success');
+
+                // Speak the stats
+                const utterance = new SpeechSynthesisUtterance(statsMessage);
+                window.speechSynthesis.speak(utterance);
+            })
+            .catch(error => {
+                console.error('Error getting stats:', error);
+                showFridayMessage('❌ Failed to read statistics', 'error');
+            });
+    };
+});
+
+function loadEmotionData() {
+    fetch('/api/recent_emotions')
+        .then(response => response.json())
+        .then(data => {
+            updateCharts(data);
+        })
+        .catch(error => {
+            console.error('Error loading emotion data:', error);
+        });
+}
+
+function updateCharts(data) {
+    // Emotion over time chart
+    const timestamps = data.map(d => d.timestamp);
+    const emotions = data.map(d => d.emotion);
+
+    const trace = {
+        x: timestamps,
+        y: emotions,
+        type: 'scatter',
+        mode: 'lines+markers'
+    };
+
+    Plotly.newPlot('emotionChart', [trace]);
+
+    // Pie chart for frequency
+    const emotionCounts = {};
+    emotions.forEach(emotion => {
+        emotionCounts[emotion] = (emotionCounts[emotion] || 0) + 1;
+    });
+
+    const pieData = [({
+        values: Object.values(emotionCounts),
+        labels: Object.keys(emotionCounts),
+        type: 'pie'
+    })];
+
+    Plotly.newPlot('pieChart', pieData);
+
+    // Average mood score (simplified)
+    const moodScores = { happy: 5, neutral: 3, sad: 1, angry: 1, surprise: 4 };
+    const avgScore = data.reduce((sum, d) => sum + (moodScores[d.emotion] || 3), 0) / data.length;
+    document.getElementById('avgMood').textContent = avgScore.toFixed(1);
+}
+
+// Friday message display function
+function showFridayMessage(message, type = 'info') {
+    // Remove existing message
+    const existing = document.getElementById('fridayMessage');
+    if (existing) existing.remove();
+
+    // Create message element
+    const messageDiv = document.createElement('div');
+    messageDiv.id = 'fridayMessage';
+    messageDiv.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 max-w-sm text-white font-semibold`;
+
+    // Style based on type
+    switch(type) {
+        case 'listening':
+            messageDiv.className += ' bg-blue-600';
+            break;
+        case 'action':
+            messageDiv.className += ' bg-green-600';
+            break;
+        case 'error':
+            messageDiv.className += ' bg-red-600';
+            break;
+        case 'warning':
+            messageDiv.className += ' bg-yellow-600';
+            break;
+        case 'stopped':
+            messageDiv.className += ' bg-gray-600';
+            break;
+        case 'interim':
+            messageDiv.className += ' bg-purple-600';
+            break;
+        case 'success':
+            messageDiv.className += ' bg-green-600';
+            break;
+        default:
+            messageDiv.className += ' bg-gray-800';
+    }
+
+    messageDiv.innerHTML = `
+        <div class="flex items-center">
+            <span class="mr-2">${message}</span>
+        </div>
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // Auto-hide after appropriate time
+    const hideDelay = type === 'error' ? 5000 : type === 'listening' ? 3000 : 2000;
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, hideDelay);
+}
+</script>
+{% endblock %}

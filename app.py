@@ -1,0 +1,153 @@
+from flask import Flask, render_template, request, jsonify, send_file
+from flask_socketio import SocketIO, emit
+import cv2
+import base64
+import numpy as np
+from models.emotion_detector import detect_emotion, get_recent_emotions
+from models.groq_helper import get_groq_response
+from models.db_handler import log_emotion, log_chat, get_emotion_data, export_emotions_csv, get_sessions_today, get_questions_asked, get_emotions_detected_today, get_quizzes_completed
+import threading
+import time
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'your_secret_key'
+socketio = SocketIO(app, cors_allowed_origins="*")
+
+# Global variables for emotion detection
+emotion_thread = None
+running = False
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/detector')
+def detector():
+    return render_template('detector.html')
+
+@app.route('/chat')
+def chat():
+    return render_template('chat.html')
+
+@app.route('/dashboard')
+def dashboard():
+    return render_template('dashboard.html')
+
+@app.route('/motivation')
+def motivation():
+    return render_template('motivation.html')
+
+@app.route('/learning')
+def learning():
+    return render_template('learning.html')
+
+@app.route('/settings')
+def settings():
+    return render_template('settings.html')
+
+@socketio.on('start_emotion_detection')
+def start_emotion_detection():
+    global emotion_thread, running
+    if not running:
+        running = True
+        emotion_thread = threading.Thread(target=emotion_detection_loop)
+        emotion_thread.start()
+        emit('status', {'message': 'Emotion detection started'})
+
+@socketio.on('stop_emotion_detection')
+def stop_emotion_detection():
+    global running
+    running = False
+    emit('status', {'message': 'Emotion detection stopped'})
+
+def emotion_detection_loop():
+    cap = cv2.VideoCapture(0)
+    while running:
+        ret, frame = cap.read()
+        if ret:
+            # Use actual frame for emotion detection
+            emotion, confidence = detect_emotion(frame)
+            # Encode frame to base64 for streaming
+            _, buffer = cv2.imencode('.jpg', frame)
+            frame_base64 = base64.b64encode(buffer).decode('utf-8')
+        else:
+            # Fallback to random emotion detection when webcam fails
+            emotion, confidence = detect_emotion(None)
+            frame_base64 = None
+
+        log_emotion(emotion, confidence)
+        socketio.emit('emotion_update', {
+            'emotion': emotion,
+            'confidence': confidence,
+            'frame': frame_base64
+        })
+        time.sleep(1)  # Adjust for frame rate
+    cap.release()
+
+# Chat functionality removed - now handled by Friday voice system
+
+@app.route('/api/emotion_data')
+def get_emotion_data_api():
+    data = get_emotion_data()
+    return jsonify(data)
+
+@app.route('/api/recent_emotions')
+def get_recent_emotions_api():
+    from models.emotion_detector import get_recent_emotions
+    data = get_recent_emotions(100)  # Get last 100 emotions
+    return jsonify(data)
+
+@app.route('/api/stats')
+def get_stats_api():
+    stats = {
+        'sessions_today': get_sessions_today(),
+        'questions_asked': get_questions_asked(),
+        'emotions_detected': get_emotions_detected_today(),
+        'quizzes_completed': get_quizzes_completed()
+    }
+    return jsonify(stats)
+
+@app.route('/api/export_emotions')
+def export_emotions_api():
+    export_emotions_csv()
+    return send_file('data/emotions_export.csv', as_attachment=True)
+
+@app.route('/api/generate_quiz')
+def generate_quiz_api():
+    topic = request.args.get('topic', 'general science')
+    from models.quiz_engine import generate_quiz
+    quiz = generate_quiz(topic)
+    return jsonify({'quiz': quiz})
+
+@app.route('/api/check_answer', methods=['POST'])
+def check_answer_api():
+    data = request.json
+    question = data.get('question')
+    answer = data.get('answer')
+    from models.quiz_engine import check_answer
+    result = check_answer(question, answer)
+    return jsonify({'result': result})
+
+@app.route('/api/chat', methods=['POST'])
+def chat_api():
+    """API endpoint for Friday voice chat with Groq AI"""
+    data = request.json
+    user_message = data.get('message', '')
+    emotion = data.get('emotion', 'neutral')
+
+    if not user_message:
+        return jsonify({'error': 'No message provided'}), 400
+
+    # Get AI response using Groq
+    ai_response = get_groq_response(user_message, emotion)
+
+    # Log the chat
+    log_chat(user_message, ai_response)
+
+    return jsonify({
+        'response': ai_response,
+        'emotion': emotion
+    })
+
+if __name__ == '__main__':
+    socketio.run(app, debug=True)

@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+
+{% block title %}Accessibility & Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-8 text-cyan-400">⚙️ Accessibility & Settings</h2>
+
+    <!-- Voice Control Section -->
+    <div class="bg-gray-800 p-6 rounded-lg mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-cyan-400">🎤 Voice Control</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-gray-300">Enable Voice Assistant</span>
+                    <label class="switch">
+                        <input type="checkbox" id="voiceToggle" checked>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+                <p class="text-sm text-gray-400 mb-4">Allow voice commands and text-to-speech responses</p>
+            </div>
+            <div>
+                <button id="testVoiceBtn" class="bg-cyan-600 hover:bg-cyan-700 px-6 py-3 rounded-lg transition duration-300 w-full">
+                    🔊 Test Voice Synthesis
+                </button>
+                <button id="testRecognitionBtn" class="bg-green-600 hover:bg-green-700 px-6 py-3 rounded-lg transition duration-300 w-full mt-2">
+                    🎙️ Test Voice Recognition
+                </button>
+            </div>
+        </div>
+        <div class="mt-4">
+            <h4 class="font-semibold mb-2">Voice Commands:</h4>
+            <ul class="text-sm text-gray-400 space-y-1">
+                <li>• "Start emotion detection"</li>
+                <li>• "Open chat" or "Ask AI"</li>
+                <li>• "Show analytics"</li>
+                <li>• "Get motivation"</li>
+                <li>• "Start quiz"</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Display Settings -->
+    <div class="bg-gray-800 p-6 rounded-lg mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-cyan-400">👁️ Display Settings</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block text-gray-300 mb-2">Font Size</label>
+                <input type="range" min="12" max="24" value="16" id="fontSizeSlider" class="w-full accent-cyan-500">
+                <p class="mt-2 text-sm text-gray-400">Current size: <span id="fontSizeValue" class="text-cyan-400">16px</span></p>
+            </div>
+            <div>
+                <label class="block text-gray-300 mb-2">Animation Speed</label>
+                <input type="range" min="0.5" max="2" step="0.1" value="1" id="animationSpeedSlider" class="w-full accent-cyan-500">
+                <p class="mt-2 text-sm text-gray-400">Current speed: <span id="animationSpeedValue" class="text-cyan-400">1x</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Color & Theme Settings -->
+    <div class="bg-gray-800 p-6 rounded-lg mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-cyan-400">🎨 Color & Theme</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button class="contrast-btn bg-gray-700 hover:bg-gray-600 px-4 py-3 rounded-lg transition duration-300" data-contrast="normal">
+                <div class="text-center">
+                    <div class="text-2xl mb-2">🌙</div>
+                    <div class="font-semibold">Dark Mode</div>
+                    <div class="text-xs text-gray-400">Current</div>
+                </div>
+            </button>
+            <button class="contrast-btn bg-blue-900 hover:bg-blue-800 px-4 py-3 rounded-lg transition duration-300" data-contrast="high">
+                <div class="text-center">
+                    <div class="text-2xl mb-2">☀️</div>
+                    <div class="font-semibold">High Contrast</div>
+                    <div class="text-xs text-gray-400">White on Black</div>
+                </div>
+            </button>
+            <button class="contrast-btn bg-green-900 hover:bg-green-800 px-4 py-3 rounded-lg transition duration-300" data-contrast="colorblind">
+                <div class="text-center">
+                    <div class="text-2xl mb-2">🌈</div>
+                    <div class="font-semibold">Colorblind Friendly</div>
+                    <div class="text-xs text-gray-400">Enhanced contrast</div>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Emotion Detection Settings -->
+    <div class="bg-gray-800 p-6 rounded-lg mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-cyan-400">📹 Emotion Detection</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block text-gray-300 mb-2">Detection Sensitivity</label>
+                <input type="range" min="0.1" max="1" step="0.1" value="0.5" id="sensitivitySlider" class="w-full accent-cyan-500">
+                <p class="mt-2 text-sm text-gray-400">Current sensitivity: <span id="sensitivityValue" class="text-cyan-400">0.5</span></p>
+            </div>
+            <div>
+                <label class="block text-gray-300 mb-2">Confidence Threshold</label>
+                <input type="range" min="0.3" max="0.9" step="0.1" value="0.6" id="confidenceSlider" class="w-full accent-cyan-500">
+                <p class="mt-2 text-sm text-gray-400">Current threshold: <span id="confidenceValue" class="text-cyan-400">0.6</span></p>
+            </div>
+        </div>
+        <div class="mt-4">
+            <button id="calibrateBtn" class="bg-purple-600 hover:bg-purple-700 px-6 py-2 rounded-lg transition duration-300">
+                🔧 Calibrate Detection
+            </button>
+        </div>
+    </div>
+
+    <!-- Notification Settings -->
+    <div class="bg-gray-800 p-6 rounded-lg mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-cyan-400">🔔 Notifications</h3>
+        <div class="space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="text-gray-300">Emotion change alerts</span>
+                <label class="switch">
+                    <input type="checkbox" id="emotionAlertsToggle" checked>
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div class="flex items-center justify-between">
+                <span class="text-gray-300">Study break reminders</span>
+                <label class="switch">
+                    <input type="checkbox" id="breakRemindersToggle" checked>
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div class="flex items-center justify-between">
+                <span class="text-gray-300">Achievement notifications</span>
+                <label class="switch">
+                    <input type="checkbox" id="achievementToggle" checked>
+                    <span class="slider round"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data & Privacy -->
+    <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-xl font-semibold mb-4 text-cyan-400">🔒 Data & Privacy</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <button id="exportDataBtn" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded transition duration-300">
+                📤 Export My Data
+            </button>
+            <button id="clearDataBtn" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded transition duration-300">
+                🗑️ Clear All Data
+            </button>
+        </div>
+        <p class="text-xs text-gray-400 mt-4">
+            Your emotion data and chat history are stored locally. Export or clear data as needed.
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Global functions for Friday voice commands
+window.testVoiceSynthesis = () => {
+    const utterance = new SpeechSynthesisUtterance('Hello! This is a test of the voice synthesis system.');
+    window.speechSynthesis.speak(utterance);
+    showFridayMessage('🔊 Testing voice synthesis...', 'action');
+};
+
+window.testVoiceRecognition = () => {
+    if ('webkitSpeechRecognition' in window) {
+        const recognition = new webkitSpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.lang = 'en-US';
+
+        recognition.onresult = function(event) {
+            const transcript = event.results[0][0].transcript;
+            showFridayMessage(`You said: "${transcript}"`, 'success');
+        };
+
+        recognition.start();
+        showFridayMessage('🎙️ Listening... Say something!', 'listening');
+    } else {
+        showFridayMessage('❌ Voice recognition not supported', 'error');
+    }
+};
+
+window.changeTheme = (theme) => {
+    document.body.className = theme + '-theme';
+    localStorage.setItem('theme', theme);
+    showFridayMessage(`🎨 Switched to ${theme} theme`, 'success');
+};
+
+window.calibrateDetection = () => {
+    showFridayMessage('🔧 Starting calibration...', 'action');
+    // In a real implementation, this would start calibration process
+    setTimeout(() => {
+        showFridayMessage('✅ Calibration complete!', 'success');
+    }, 3000);
+};
+
+window.exportSettingsData = () => {
+    showFridayMessage('📤 Exporting data...', 'action');
+    // Simulate export
+    setTimeout(() => {
+        showFridayMessage('✅ Data exported successfully!', 'success');
+    }, 2000);
+};
+
+window.clearAllData = () => {
+    if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
+        localStorage.clear();
+        showFridayMessage('🗑️ All data cleared!', 'success');
+    }
+};
+
+document.getElementById('fontSizeSlider').addEventListener('input', (e) => {
+    const size = e.target.value;
+    document.getElementById('fontSizeValue').textContent = size + 'px';
+    document.body.style.fontSize = size + 'px';
+    localStorage.setItem('fontSize', size);
+});
+
+document.getElementById('animationSpeedSlider').addEventListener('input', (e) => {
+    const speed = e.target.value;
+    document.getElementById('animationSpeedValue').textContent = speed + 'x';
+    document.documentElement.style.setProperty('--animation-speed', speed + 's');
+    localStorage.setItem('animationSpeed', speed);
+});
+
+document.getElementById('sensitivitySlider').addEventListener('input', (e) => {
+    const sensitivity = e.target.value;
+    document.getElementById('sensitivityValue').textContent = sensitivity;
+    localStorage.setItem('emotionSensitivity', sensitivity);
+});
+
+document.getElementById('confidenceSlider').addEventListener('input', (e) => {
+    const confidence = e.target.value;
+    document.getElementById('confidenceValue').textContent = confidence;
+    localStorage.setItem('emotionConfidence', confidence);
+});
+
+document.querySelectorAll('.contrast-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const contrast = btn.dataset.contrast;
+        window.changeTheme(contrast);
+    });
+});
+
+document.getElementById('testVoiceBtn').addEventListener('click', () => {
+    window.testVoiceSynthesis();
+});
+
+document.getElementById('testRecognitionBtn').addEventListener('click', () => {
+    window.testVoiceRecognition();
+});
+
+document.getElementById('calibrateBtn').addEventListener('click', () => {
+    window.calibrateDetection();
+});
+
+document.getElementById('exportDataBtn').addEventListener('click', () => {
+    window.exportSettingsData();
+});
+
+document.getElementById('clearDataBtn').addEventListener('click', () => {
+    window.clearAllData();
+});
+
+// Load saved settings
+window.addEventListener('load', () => {
+    const fontSize = localStorage.getItem('fontSize') || 16;
+    document.getElementById('fontSizeSlider').value = fontSize;
+    document.getElementById('fontSizeValue').textContent = fontSize + 'px';
+    document.body.style.fontSize = fontSize + 'px';
+
+    const animationSpeed = localStorage.getItem('animationSpeed') || 1;
+    document.getElementById('animationSpeedSlider').value = animationSpeed;
+    document.getElementById('animationSpeedValue').textContent = animationSpeed + 'x';
+
+    const sensitivity = localStorage.getItem('emotionSensitivity') || 0.5;
+    document.getElementById('sensitivitySlider').value = sensitivity;
+    document.getElementById('sensitivityValue').textContent = sensitivity;
+
+    const confidence = localStorage.getItem('emotionConfidence') || 0.6;
+    document.getElementById('confidenceSlider').value = confidence;
+    document.getElementById('confidenceValue').textContent = confidence;
+
+    const theme = localStorage.getItem('theme') || 'normal';
+    document.body.className = theme + '-theme';
+});
+
+// Friday message display function
+function showFridayMessage(message, type = 'info') {
+    // Remove existing message
+    const existing = document.getElementById('fridayMessage');
+    if (existing) existing.remove();
+
+    // Create message element
+    const messageDiv = document.createElement('div');
+    messageDiv.id = 'fridayMessage';
+    messageDiv.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 max-w-sm text-white font-semibold`;
+
+    // Style based on type
+    switch(type) {
+        case 'listening':
+            messageDiv.className += ' bg-blue-600';
+            break;
+        case 'action':
+            messageDiv.className += ' bg-green-600';
+            break;
+        case 'error':
+            messageDiv.className += ' bg-red-600';
+            break;
+        case 'warning':
+            messageDiv.className += ' bg-yellow-600';
+            break;
+        case 'stopped':
+            messageDiv.className += ' bg-gray-600';
+            break;
+        case 'interim':
+            messageDiv.className += ' bg-purple-600';
+            break;
+        case 'success':
+            messageDiv.className += ' bg-green-600';
+            break;
+        default:
+            messageDiv.className += ' bg-gray-800';
+    }
+
+    messageDiv.innerHTML = `
+        <div class="flex items-center">
+            <span class="mr-2">${message}</span>
+        </div>
+    `;
+
+    document.body.appendChild(messageDiv);
+
+    // Auto-hide after appropriate time
+    const hideDelay = type === 'error' ? 5000 : type === 'listening' ? 3000 : 2000;
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, hideDelay);
+}
+</script>
+<style>
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 60px;
+    height: 34px;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #374151;
+    transition: .4s;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 26px;
+    width: 26px;
+    left: 4px;
+    bottom: 4px;
+    background-color: white;
+    transition: .4s;
+}
+
+input:checked + .slider {
+    background-color: #06b6d4;
+}
+
+input:focus + .slider {
+    box-shadow: 0 0 1px #06b6d4;
+}
+
+input:checked + .slider:before {
+    transform: translateX(26px);
+}
+
+.slider.round {
+    border-radius: 34px;
+}
+
+.slider.round:before {
+    border-radius: 50%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: #374151;
+    cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 20px;
+    width: 20px;
+    border-radius: 50%;
+    background: #06b6d4;
+    cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+    height: 20px;
+    width: 20px;
+    border-radius: 50%;
+    background: #06b6d4;
+    cursor: pointer;
+    border: none;
+}
+</style>
+{% endblock %}

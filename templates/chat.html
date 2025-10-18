@@ -1,0 +1,460 @@
+{% extends "base.html" %}
+
+{% block title %}AI Study Helper{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-8 text-green-400">AI Study Helper</h2>
+
+    <!-- Connection Status -->
+    <div id="connectionStatus" class="text-center mb-4">
+        <span id="statusText" class="text-sm text-gray-400">Initializing...</span>
+    </div>
+
+    <!-- Voice Status -->
+    <div id="voiceStatus" class="text-center mb-4">
+        <span id="voiceText" class="text-sm text-blue-400">🎙️ Ready</span>
+    </div>
+
+    <!-- Debug Info -->
+    <div id="debugInfo" class="text-center mb-4 text-xs text-gray-500">
+        <span id="debugText">Debug: Page loaded</span>
+    </div>
+
+    <div id="chatContainer" class="bg-gray-800 p-6 rounded-lg h-96 overflow-y-auto mb-4 border border-gray-700">
+        <!-- Chat messages will appear here -->
+        <div class="text-center text-gray-500 mt-20">
+            <div class="text-4xl mb-2">🎙️</div>
+            <p>Speak to start a conversation with your AI study companion!</p>
+        </div>
+    </div>
+
+    <!-- Manual Test Button -->
+    <div class="text-center mb-4">
+        <button id="testButton" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded text-white text-sm">
+            Test Connection
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/5.0.0/socket.io.min.js"></script>
+<script>
+let socket;
+let isConnected = false;
+let isTyping = false;
+let recognition = null;
+let isListening = false;
+let isSpeaking = false;
+
+const chatContainer = document.getElementById('chatContainer');
+const statusText = document.getElementById('statusText');
+const voiceText = document.getElementById('voiceText');
+const debugText = document.getElementById('debugText');
+const testButton = document.getElementById('testButton');
+
+// Initialize Socket.IO connection
+function initSocket() {
+    console.log('🚀 Initializing Socket.IO connection...');
+    updateDebug('Creating Socket.IO instance...');
+
+    try {
+        socket = io('http://127.0.0.1:5000', {
+            transports: ['polling', 'websocket'],
+            timeout: 20000,
+            forceNew: true,
+            reconnection: true,
+            reconnectionAttempts: 10,
+            reconnectionDelay: 1000,
+            upgrade: true
+        });
+
+        console.log('📡 Socket.IO instance created');
+        updateDebug('Socket.IO instance created');
+
+        socket.on('connect', () => {
+            console.log('✅ Connected to server successfully!');
+            isConnected = true;
+            updateConnectionStatus('🟢 Connected', 'text-green-400');
+            updateDebug('Connected to server');
+            showFridayMessage('✅ Connected to AI Chat', 'success');
+            // Delay voice listening to ensure connection is stable
+            setTimeout(() => {
+                startVoiceListening();
+            }, 1000);
+        });
+
+        socket.on('disconnect', () => {
+            console.log('❌ Disconnected from server');
+            isConnected = false;
+            updateConnectionStatus('🔴 Disconnected', 'text-red-400');
+            updateDebug('Disconnected from server');
+            stopVoiceListening();
+            showFridayMessage('❌ Disconnected from AI Chat', 'error');
+        });
+
+        socket.on('receive_message', (data) => {
+            console.log('📨 Received message:', data);
+            updateDebug('Received AI message');
+            const message = data.message || data.response || 'No response';
+            const sender = data.sender || 'ai';
+            addMessage(message, sender);
+            hideTypingIndicator();
+            setTimeout(() => {
+                readMessageAloud(message);
+            }, 500);
+        });
+
+        socket.on('connect_error', (error) => {
+            console.error('❌ Connection error:', error);
+            updateConnectionStatus('❌ Connection Failed', 'text-red-400');
+            updateDebug(`Connection error: ${error.message || error}`);
+            stopVoiceListening();
+        });
+
+        socket.on('reconnect', () => {
+            console.log('🔄 Reconnected to server');
+            updateConnectionStatus('🟢 Reconnected', 'text-green-400');
+            updateDebug('Reconnected to server');
+        });
+
+        socket.on('reconnect_error', (error) => {
+            console.error('❌ Reconnection error:', error);
+            updateDebug(`Reconnection error: ${error.message || error}`);
+        });
+
+        socket.on('reconnect_attempt', (attempt) => {
+            console.log(`🔄 Reconnection attempt ${attempt}`);
+            updateConnectionStatus(`🔄 Reconnecting (${attempt}/10)...`, 'text-yellow-400');
+            updateDebug(`Reconnection attempt ${attempt}`);
+        });
+
+        // Force connection after setup
+        setTimeout(() => {
+            if (!isConnected) {
+                console.log('⏰ Forcing connection check...');
+                updateDebug('Forcing connection check...');
+                socket.connect();
+            }
+        }, 1000);
+
+    } catch (error) {
+        console.error('❌ Failed to create Socket.IO connection:', error);
+        updateConnectionStatus('❌ Setup Failed', 'text-red-400');
+        updateDebug(`Setup failed: ${error.message || error}`);
+    }
+}
+
+function updateConnectionStatus(text, colorClass) {
+    console.log(`📊 Status update: ${text}`);
+    statusText.textContent = text;
+    statusText.className = `text-sm ${colorClass}`;
+}
+
+function updateVoiceStatus(text, colorClass) {
+    voiceText.textContent = text;
+    voiceText.className = `text-sm ${colorClass}`;
+}
+
+function updateDebug(text) {
+    debugText.textContent = `Debug: ${text}`;
+}
+
+// Voice listening functions
+function startVoiceListening() {
+    if (isListening) return;
+    updateDebug('Starting voice listening...');
+
+    // Check if microphone is already in use by emotion detector
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: true })
+            .then(stream => {
+                // Microphone is available, proceed with voice recognition
+                stream.getTracks().forEach(track => track.stop()); // Release the test stream
+
+                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                    recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+                    recognition.lang = 'en-US';
+                    recognition.interimResults = false;
+                    recognition.maxAlternatives = 1;
+                    recognition.continuous = true;
+
+                    recognition.onstart = () => {
+                        isListening = true;
+                        updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
+                        updateDebug('Voice recognition started');
+                        showFridayMessage('🎙️ Voice chat active - speak to ask questions!', 'listening');
+                    };
+
+                    recognition.onresult = (event) => {
+                        const spokenText = event.results[event.results.length - 1][0].transcript.trim();
+                        console.log('🎤 Voice input:', spokenText);
+                        updateDebug(`Voice input: "${spokenText}"`);
+
+                        if (spokenText && spokenText.length > 0) {
+                            addMessage(spokenText, 'user');
+
+                            if (isConnected && socket) {
+                                console.log('📤 Sending message to server...');
+                                updateDebug('Sending message to server...');
+                                socket.emit('send_message', { message: spokenText });
+                                showTypingIndicator();
+                                updateVoiceStatus('🤔 Processing...', 'text-yellow-400');
+                            } else {
+                                console.warn('⚠️ Not connected, cannot send message');
+                                updateDebug('Not connected, cannot send message');
+                                showFridayMessage('⚠️ Not connected to server', 'warning');
+                            }
+                        }
+                    };
+
+                    recognition.onerror = (event) => {
+                        console.error('🎤 Voice recognition error:', event.error);
+                        updateDebug(`Voice error: ${event.error}`);
+                        if (event.error === 'not-allowed') {
+                            updateVoiceStatus('❌ Microphone access denied', 'text-red-400');
+                            showFridayMessage('❌ Please allow microphone access for voice chat', 'error');
+                        } else if (event.error === 'busy') {
+                            updateVoiceStatus('⏳ Microphone busy - waiting...', 'text-yellow-400');
+                            updateDebug('Microphone busy, retrying in 2 seconds...');
+                            setTimeout(() => {
+                                if (isConnected) {
+                                    startVoiceListening();
+                                }
+                            }, 2000);
+                        } else {
+                            setTimeout(() => {
+                                if (isConnected) {
+                                    startVoiceListening();
+                                }
+                            }, 1000);
+                        }
+                    };
+
+                    recognition.onend = () => {
+                        isListening = false;
+                        updateVoiceStatus('⏸️ Paused', 'text-gray-400');
+                        updateDebug('Voice recognition paused');
+
+                        if (isConnected) {
+                            setTimeout(() => {
+                                startVoiceListening();
+                            }, 500);
+                        }
+                    };
+
+                    try {
+                        recognition.start();
+                        updateDebug('Voice recognition start() called');
+                    } catch (error) {
+                        console.error('❌ Failed to start voice recognition:', error);
+                        updateDebug(`Failed to start voice recognition: ${error.message || error}`);
+                        updateVoiceStatus('❌ Voice start failed', 'text-red-400');
+                    }
+                } else {
+                    updateVoiceStatus('❌ Voice recognition not supported', 'text-red-400');
+                    updateDebug('Voice recognition not supported');
+                    showFridayMessage('❌ Voice recognition not supported in this browser', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('❌ Microphone access error:', error);
+                updateDebug(`Microphone access error: ${error.name}`);
+                if (error.name === 'NotAllowedError') {
+                    updateVoiceStatus('❌ Microphone access denied', 'text-red-400');
+                    showFridayMessage('❌ Please allow microphone access for voice chat', 'error');
+                } else if (error.name === 'NotFoundError') {
+                    updateVoiceStatus('❌ No microphone found', 'text-red-400');
+                    showFridayMessage('❌ No microphone detected', 'error');
+                } else {
+                    updateVoiceStatus('❌ Microphone busy (emotion detector?)', 'text-yellow-400');
+                    updateDebug('Microphone busy - likely in use by emotion detector');
+                    showFridayMessage('⚠️ Microphone busy - stop emotion detector first', 'warning');
+                }
+            });
+    } else {
+        updateVoiceStatus('❌ Media devices not supported', 'text-red-400');
+        updateDebug('Media devices API not supported');
+        showFridayMessage('❌ Media devices not supported in this browser', 'error');
+    }
+}
+
+function stopVoiceListening() {
+    if (recognition && isListening) {
+        recognition.stop();
+    }
+    isListening = false;
+    updateVoiceStatus('🔇 Voice chat disabled', 'text-gray-400');
+    updateDebug('Voice listening stopped');
+}
+
+function readMessageAloud(message) {
+    if (isSpeaking) {
+        speechSynthesis.cancel();
+    }
+
+    if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = 'en-IN';
+        utterance.rate = 0.9;
+        utterance.pitch = 0.8;
+        utterance.volume = 1;
+
+        utterance.onstart = () => {
+            isSpeaking = true;
+            updateVoiceStatus('🔊 Speaking...', 'text-purple-400');
+            updateDebug('Text-to-speech started');
+        };
+
+        utterance.onend = () => {
+            isSpeaking = false;
+            updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
+            updateDebug('Text-to-speech ended');
+        };
+
+        utterance.onerror = (error) => {
+            console.error('🔊 Speech synthesis error:', error);
+            isSpeaking = false;
+            updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
+            updateDebug(`TTS error: ${error.message || error}`);
+        };
+
+        speechSynthesis.speak(utterance);
+    } else {
+        console.warn('🔊 Text-to-speech not supported');
+        updateVoiceStatus('🎙️ Listening...', 'text-blue-400');
+        updateDebug('Text-to-speech not supported');
+    }
+}
+
+function addMessage(message, sender) {
+    const placeholder = chatContainer.querySelector('.text-center.text-gray-500');
+    if (placeholder) {
+        placeholder.remove();
+    }
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message-bubble mb-4 p-4 rounded-2xl max-w-xs lg:max-w-md xl:max-w-lg ${
+        sender === 'user'
+            ? 'bg-green-600 text-white ml-auto'
+            : 'bg-gray-700 text-gray-100 mr-auto'
+    }`;
+
+    messageDiv.innerHTML = message.replace(/\n/g, '<br>');
+
+    const timestamp = document.createElement('div');
+    timestamp.className = 'text-xs opacity-70 mt-2';
+    timestamp.textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    messageDiv.appendChild(timestamp);
+
+    chatContainer.appendChild(messageDiv);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function showTypingIndicator() {
+    isTyping = true;
+    const typingDiv = document.createElement('div');
+    typingDiv.id = 'typingIndicator';
+    typingDiv.className = 'bg-gray-700 text-gray-100 mr-auto p-4 rounded-2xl max-w-xs';
+    typingDiv.innerHTML = `
+        <div class="flex items-center space-x-2">
+            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            <span class="text-sm">AI is thinking...</span>
+        </div>
+    `;
+    chatContainer.appendChild(typingDiv);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function hideTypingIndicator() {
+    isTyping = false;
+    const typingIndicator = document.getElementById('typingIndicator');
+    if (typingIndicator) {
+        typingIndicator.remove();
+    }
+}
+
+function showFridayMessage(message, type = 'info') {
+    const existing = document.getElementById('fridayMessage');
+    if (existing) existing.remove();
+
+    const messageDiv = document.createElement('div');
+    messageDiv.id = 'fridayMessage';
+    messageDiv.className = `fixed bottom-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 max-w-sm text-white font-semibold`;
+
+    switch(type) {
+        case 'listening':
+            messageDiv.className += ' bg-blue-600';
+            break;
+        case 'success':
+            messageDiv.className += ' bg-green-600';
+            break;
+        case 'error':
+            messageDiv.className += ' bg-red-600';
+            break;
+        case 'warning':
+            messageDiv.className += ' bg-yellow-600';
+            break;
+        default:
+            messageDiv.className += ' bg-gray-800';
+    }
+
+    messageDiv.innerHTML = `<div class="flex items-center"><span>${message}</span></div>`;
+    document.body.appendChild(messageDiv);
+
+    const hideDelay = type === 'error' ? 5000 : type === 'listening' ? 3000 : 2000;
+    setTimeout(() => {
+        if (messageDiv.parentNode) {
+            messageDiv.remove();
+        }
+    }, hideDelay);
+}
+
+// Manual test function
+function testConnection() {
+    console.log('🧪 Manual connection test triggered');
+    updateDebug('Manual test triggered');
+
+    if (isConnected && socket) {
+        console.log('📤 Sending test message...');
+        updateDebug('Sending test message...');
+        socket.emit('send_message', { message: 'Test message from manual button' });
+        showTypingIndicator();
+        updateVoiceStatus('🤔 Testing...', 'text-yellow-400');
+    } else {
+        console.warn('⚠️ Not connected for manual test');
+        updateDebug('Not connected for manual test');
+        showFridayMessage('⚠️ Not connected - cannot send test message', 'warning');
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('🎯 Voice Chat page loaded, initializing...');
+    updateConnectionStatus('🔄 Connecting...', 'text-yellow-400');
+    updateDebug('Page loaded, initializing...');
+    initSocket();
+
+    // Add test button listener
+    testButton.addEventListener('click', testConnection);
+
+    // Check connection status after 5 seconds
+    setTimeout(() => {
+        if (isConnected) {
+            updateDebug('Connection confirmed, starting voice...');
+            addMessage('Hello! I\'m your AI study companion. Speak to ask me anything about science!', 'ai');
+            setTimeout(() => {
+                readMessageAloud('Hello! I\'m your AI study companion. Speak to ask me anything about science!');
+            }, 1000);
+        } else {
+            console.warn('⚠️ Still not connected after 5 seconds');
+            updateDebug('Still not connected after 5 seconds');
+            showFridayMessage('⚠️ Connection taking longer than expected', 'warning');
+        }
+    }, 5000);
+});
+</script>
+{% endblock %}
